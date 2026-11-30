@@ -1,0 +1,1800 @@
+```html
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tesla in Gram Bangla — মাও ড্রাইভ</title>
+  <!-- Load Google Fonts: Inter & Hind Siliguri for clean Bangla + English typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@500;600;700&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* Reset and base styling */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #142214;
+      font-family: 'Inter', 'Hind Siliguri', sans-serif;
+      color: #ffffff;
+    }
+
+    /* Main container filling the viewport */
+    #game-wrapper {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    /* Responsive Game Canvas */
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #3d7a37;
+    }
+
+    /* Top HUD Overlay */
+    .hud-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .hud-card {
+      background: rgba(15, 23, 20, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      padding: 8px 14px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+      min-width: 96px;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #a7f3d0;
+      display: block;
+    }
+
+    .hud-value {
+      font-size: 18px;
+      font-weight: 800;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Battery Progress Bar */
+    .battery-bar-wrap {
+      width: 100px;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .battery-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #10b981, #34d399);
+      border-radius: 999px;
+      transition: width 0.15s ease, background 0.3s ease;
+    }
+
+    /* Sound & Time Toggle Button */
+    .icon-btn {
+      pointer-events: auto;
+      background: rgba(15, 23, 20, 0.82);
+      border: 1.5px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      border-radius: 14px;
+      padding: 10px 13px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+      transition: transform 0.12s ease, background 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .icon-btn:hover {
+      background: rgba(30, 48, 40, 0.92);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Status Toast / Banner inside gameplay */
+    #status-toast {
+      position: absolute;
+      top: 84px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(16, 185, 129, 0.92);
+      color: #052e16;
+      font-weight: 800;
+      font-size: 14px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 12;
+      white-space: nowrap;
+    }
+
+    #status-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Modal Overlays (Start Screen & Game Over Screen) */
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 16, 12, 0.72);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      z-index: 30;
+      transition: opacity 0.3s ease;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      background: linear-gradient(165deg, #162920 0%, #0e1a15 100%);
+      border: 2px solid rgba(52, 211, 153, 0.35);
+      border-radius: 24px;
+      padding: 28px 24px;
+      max-width: 440px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    .badge-pill {
+      display: inline-block;
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #6ee7b7;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .modal-title {
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 8px;
+      background: linear-gradient(90deg, #ffffff, #a7f3d0);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .modal-subtitle {
+      font-size: 14px;
+      color: #cbd5e1;
+      line-height: 1.5;
+      margin-bottom: 18px;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .legend-item {
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #e2e8f0;
+    }
+
+    .legend-icon {
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 16px;
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 800;
+      color: #052e16;
+      background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.45);
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(16, 185, 129, 0.6);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .stats-summary {
+      display: flex;
+      justify-content: space-around;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 20px;
+    }
+
+    .stat-box span {
+      display: block;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .stat-box strong {
+      font-size: 22px;
+      color: #34d399;
+    }
+
+    /* Bottom Touch Controls (Always usable on mobile/tablet & clickable on desktop) */
+    .touch-controls {
+      position: absolute;
+      bottom: 18px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .control-cluster {
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .ctrl-btn {
+      width: 64px;
+      height: 64px;
+      border-radius: 20px;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      background: rgba(15, 23, 20, 0.72);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      color: #ffffff;
+      font-size: 24px;
+      font-weight: 800;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.08s ease, background 0.1s ease, border-color 0.1s ease;
+    }
+
+    .ctrl-btn small {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+
+    .ctrl-btn.active,
+    .ctrl-btn:active {
+      transform: scale(0.92);
+      background: rgba(16, 185, 129, 0.45);
+      border-color: #34d399;
+    }
+
+    .ctrl-btn.boost-btn {
+      background: rgba(234, 88, 12, 0.78);
+      border-color: rgba(253, 186, 116, 0.5);
+    }
+
+    .ctrl-btn.boost-btn.active,
+    .ctrl-btn.boost-btn:active {
+      background: rgba(249, 115, 22, 0.95);
+      border-color: #ffedd5;
+    }
+
+    .ctrl-btn.brake-btn {
+      background: rgba(185, 28, 28, 0.72);
+      border-color: rgba(252, 165, 165, 0.4);
+    }
+
+    @media (max-width: 520px) {
+      .hud-card {
+        padding: 6px 10px;
+        min-width: 82px;
+      }
+      .hud-value {
+        font-size: 15px;
+      }
+      .battery-bar-wrap {
+        width: 76px;
+      }
+      .ctrl-btn {
+        width: 58px;
+        height: 58px;
+        border-radius: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <!-- Main HTML5 Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top Heads-Up Display (HUD) -->
+    <div class="hud-top">
+      <div class="hud-group">
+        <!-- Score / Distance -->
+        <div class="hud-card">
+          <span class="hud-label">স্কোর / Score</span>
+          <span class="hud-value" id="hud-score">0 m</span>
+        </div>
+
+        <!-- Battery Level -->
+        <div class="hud-card">
+          <span class="hud-label">ব্যাটারি / Battery</span>
+          <span class="hud-value" id="hud-battery">100%</span>
+          <div class="battery-bar-wrap">
+            <div class="battery-bar-fill" id="battery-bar"></div>
+          </div>
+        </div>
+
+        <!-- Speedometer -->
+        <div class="hud-card">
+          <span class="hud-label">গতি / Speed</span>
+          <span class="hud-value" id="hud-speed">0 km/h</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <!-- Time of Day Indicator -->
+        <div class="hud-card" style="min-width: auto; padding: 8px 12px;">
+          <span class="hud-label">সময় / Time</span>
+          <span class="hud-value" id="hud-time" style="font-size: 14px;">☀️ দুপুর</span>
+        </div>
+
+        <!-- Audio Mute / Unmute Button -->
+        <button id="sound-toggle" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">
+          🔊
+        </button>
+      </div>
+    </div>
+
+    <!-- Floating Event Notification -->
+    <div id="status-toast">⚡ Ludicrous Boost!</div>
+
+    <!-- On-Screen Touch / Click Controls -->
+    <div class="touch-controls">
+      <!-- Left / Right Steering -->
+      <div class="control-cluster">
+        <button class="ctrl-btn" id="btn-left" aria-label="Steer Left">
+          ◀
+          <small>বামে</small>
+        </button>
+        <button class="ctrl-btn" id="btn-right" aria-label="Steer Right">
+          ▶
+          <small>ডানে</small>
+        </button>
+      </div>
+
+      <!-- Brake & Ludicrous Boost -->
+      <div class="control-cluster">
+        <button class="ctrl-btn brake-btn" id="btn-brake" aria-label="Brake">
+          ▼
+          <small>ব্রেক</small>
+        </button>
+        <button class="ctrl-btn boost-btn" id="btn-boost" aria-label="Ludicrous Boost">
+          ⚡
+          <small>বুস্ট</small>
+        </button>
+      </div>
+    </div>
+
+    <!-- Start Screen Overlay -->
+    <div class="overlay-screen" id="start-screen">
+      <div class="modal-card">
+        <div class="badge-pill">🇧🇩 গ্রাম বাংলা এডিশন • MAO TRACK</div>
+        <h1 class="modal-title">Tesla in Gram Bangla</h1>
+        <p class="modal-subtitle">
+          বাংলাদেশের আঁকাবাঁকা লাল মাটির রাস্তা (মাও) দিয়ে আধুনিক Tesla চালিয়ে এগিয়ে যান! কাদা, গরু ও রিকশা এড়িয়ে চলুন আর সোলার চার্জ সংগ্রহ করুন।
+        </p>
+
+        <div class="legend-grid">
+          <div class="legend-item">
+            <span class="legend-icon">🔋</span>
+            <span><strong>সোলার অর্ব:</strong> ব্যাটারি রিচার্জ (+২০%)</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-icon">⚡</span>
+            <span><strong>বুস্ট (Space):</strong> সুপার স্পিড মোড</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-icon">🐄</span>
+            <span><strong>গরু ও রিকশা:</strong> ধাক্কা লাগলে ক্ষতি</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-icon">🕳️</span>
+            <span><strong>কাদা ও গর্ত:</strong> গাড়ি লাফাবে ও স্লো হবে</span>
+          </div>
+        </div>
+
+        <button class="primary-btn" id="start-btn">গাড়ি স্টার্ট দিন (Start Drive)</button>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div class="overlay-screen hidden" id="gameover-screen">
+      <div class="modal-card">
+        <div class="badge-pill" id="gameover-badge">যাত্রা শেষ!</div>
+        <h2 class="modal-title" id="gameover-title">ব্যাটারি শেষ হয়ে গেছে!</h2>
+        <p class="modal-subtitle" id="gameover-reason">
+          মাটির রাস্তায় চার্জ ফুরিয়ে যাওয়ায় টেসলা থেমে গেছে।
+        </p>
+
+        <div class="stats-summary">
+          <div class="stat-box">
+            <span>অতিক্রান্ত দূরত্ব (Score)</span>
+            <strong id="final-score">0 m</strong>
+          </div>
+          <div class="stat-box">
+            <span>সর্বোচ্চ রেকর্ড (Best)</span>
+            <strong id="best-score">0 m</strong>
+          </div>
+        </div>
+
+        <button class="primary-btn" id="restart-btn">আবার খেলুন (Restart)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Tesla in Gram Bangla — 2D Top-Down Rural Dirt Track Game
+     * Single-file HTML5 Canvas + Vanilla JS + Procedural Web Audio API
+     */
+
+    // ==========================================
+    // 1. PROCEDURAL WEB AUDIO ENGINE (No external files)
+    // ==========================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.motorOsc = null;
+        this.motorGain = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        if (this.motorGain && this.ctx) {
+          this.motorGain.gain.setTargetAtTime(this.muted ? 0 : 0.03, this.ctx.currentTime, 0.05);
+        }
+        return this.muted;
+      }
+
+      startMotorHum() {
+        if (!this.ctx) this.init();
+        if (this.motorOsc) return;
+        try {
+          this.motorOsc = this.ctx.createOscillator();
+          this.motorGain = this.ctx.createGain();
+          this.motorOsc.type = 'sine';
+          this.motorOsc.frequency.value = 65;
+          this.motorGain.gain.value = this.muted ? 0 : 0.025;
+          this.motorOsc.connect(this.motorGain);
+          this.motorGain.connect(this.ctx.destination);
+          this.motorOsc.start();
+        } catch (e) {
+          // Ignore audio start errors before gesture
+        }
+      }
+
+      updateMotorPitch(speedRatio, isBoosting) {
+        if (!this.motorOsc || !this.ctx || this.muted) return;
+        const targetFreq = 60 + speedRatio * 95 + (isBoosting ? 55 : 0);
+        this.motorOsc.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.08);
+        this.motorGain.gain.setTargetAtTime(0.02 + speedRatio * 0.025, this.ctx.currentTime, 0.08);
+      }
+
+      stopMotorHum() {
+        if (this.motorOsc) {
+          try {
+            this.motorOsc.stop();
+            this.motorOsc.disconnect();
+          } catch (e) {}
+          this.motorOsc = null;
+          this.motorGain = null;
+        }
+      }
+
+      playChargePickup() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(1040, now + 0.18);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.21);
+      }
+
+      playMudSplash() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(48, now + 0.22);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+
+      playCrash() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(36, now + 0.35);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.38);
+      }
+
+      playMooHorn() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.linearRampToValueAtTime(155, now + 0.28);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.31);
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // ==========================================
+    // 2. CANVAS & GAME CONFIGURATION
+    // ==========================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // UI Elements
+    const hudScore = document.getElementById('hud-score');
+    const hudBattery = document.getElementById('hud-battery');
+    const batteryBar = document.getElementById('battery-bar');
+    const hudSpeed = document.getElementById('hud-speed');
+    const hudTime = document.getElementById('hud-time');
+    const statusToast = document.getElementById('status-toast');
+    const soundToggleBtn = document.getElementById('sound-toggle');
+
+    const startScreen = document.getElementById('start-screen');
+    const gameoverScreen = document.getElementById('gameover-screen');
+    const startBtn = document.getElementById('start-btn');
+    const restartBtn = document.getElementById('restart-btn');
+    const finalScoreEl = document.getElementById('final-score');
+    const bestScoreEl = document.getElementById('best-score');
+    const gameoverTitle = document.getElementById('gameover-title');
+    const gameoverReason = document.getElementById('gameover-reason');
+    const gameoverBadge = document.getElementById('gameover-badge');
+
+    // Responsive sizing
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+
+    function resizeCanvas() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width;
+      canvas.height = height;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Input State
+    const keys = {
+      left: false,
+      right: false,
+      up: false,
+      down: false,
+      boost: false
+    };
+
+    // Game State
+    let gameState = 'START'; // 'START', 'PLAYING', 'GAMEOVER'
+    let distance = 0;
+    let bestScore = parseInt(localStorage.getItem('tesla_mao_best') || '0', 10);
+    let worldScrollY = 0;
+    let timeCycle = 0; // 0 to 1 (0 = bright noon, 0.5 = golden dusk, 0.8 = evening/night)
+    let toastTimer = 0;
+    let shakeIntensity = 0;
+
+    // Player Tesla Car Object
+    const car = {
+      x: width / 2,
+      y: height * 0.74,
+      width: 44,
+      height: 82,
+      vx: 0,
+      angle: 0,
+      speed: 260,
+      baseSpeed: 280,
+      maxSpeed: 540,
+      minSpeed: 130,
+      battery: 100,
+      health: 100,
+      bounceOffset: 0,
+      bouncePhase: 0,
+      mudSlowTimer: 0,
+      invulnTimer: 0
+    };
+
+    // Entities Arrays
+    let obstacles = [];    // Cows, Rickshaws, Mud Puddles, Potholes
+    let collectibles = []; // Green Solar Orbs
+    let roadsideProps = []; // Bamboo fences, Palm trees, Banana trees, Tea stalls, Signboards
+    let particles = [];     // Dust trails, mud splashes, boost sparks
+
+    let spawnTimer = 0;
+    let propSpawnTimer = 0;
+    let lastTimestamp = 0;
+
+    // ==========================================
+    // 3. ROAD GEOMETRY (Winding Rural "Mao" Track)
+    // ==========================================
+    function getRoadWidth() {
+      return Math.min(Math.max(width * 0.54, 240), 420);
+    }
+
+    // Returns the horizontal center of the winding village dirt road at a given screen Y
+    function getRoadCenterX(screenY) {
+      const worldY = worldScrollY + (height - screenY);
+      const maxWave = Math.min(width * 0.16, 110);
+      const wave1 = Math.sin(worldY * 0.0022) * maxWave;
+      const wave2 = Math.cos(worldY * 0.0009) * (maxWave * 0.45);
+      return width / 2 + wave1 + wave2;
+    }
+
+    // ==========================================
+    // 4. CONTROLS (Keyboard + Touch / Mouse Buttons)
+    // ==========================================
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = true;
+      if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.down = true;
+      if (e.code === 'Space' || e.key === 'Shift') keys.boost = true;
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = false;
+      if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.down = false;
+      if (e.code === 'Space' || e.key === 'Shift') keys.boost = false;
+    });
+
+    // Helper for binding touch & mouse hold events to on-screen buttons
+    function bindControlButton(btnId, keyName) {
+      const btn = document.getElementById(btnId);
+      const press = (e) => {
+        e.preventDefault();
+        keys[keyName] = true;
+        btn.classList.add('active');
+      };
+      const release = (e) => {
+        e.preventDefault();
+        keys[keyName] = false;
+        btn.classList.remove('active');
+      };
+      btn.addEventListener('touchstart', press, { passive: false });
+      btn.addEventListener('touchend', release, { passive: false });
+      btn.addEventListener('touchcancel', release, { passive: false });
+      btn.addEventListener('mousedown', press);
+      btn.addEventListener('mouseup', release);
+      btn.addEventListener('mouseleave', release);
+    }
+
+    bindControlButton('btn-left', 'left');
+    bindControlButton('btn-right', 'right');
+    bindControlButton('btn-brake', 'down');
+    bindControlButton('btn-boost', 'boost');
+
+    soundToggleBtn.addEventListener('click', () => {
+      const muted = sound.toggleMute();
+      soundToggleBtn.textContent = muted ? '🔇' : '🔊';
+    });
+
+    function showToast(msg, color = '#10b981') {
+      statusToast.textContent = msg;
+      statusToast.style.background = color;
+      statusToast.style.color = color === '#ef4444' ? '#ffffff' : '#052e16';
+      statusToast.classList.add('show');
+      toastTimer = 1.6;
+    }
+
+    // ==========================================
+    // 5. GAME INITIALIZATION & RESET
+    // ==========================================
+    function resetGame() {
+      sound.init();
+      sound.startMotorHum();
+
+      distance = 0;
+      worldScrollY = 0;
+      timeCycle = 0.08;
+      shakeIntensity = 0;
+
+      car.x = getRoadCenterX(height * 0.74);
+      car.y = height * 0.74;
+      car.vx = 0;
+      car.angle = 0;
+      car.speed = 270;
+      car.battery = 100;
+      car.health = 100;
+      car.mudSlowTimer = 0;
+      car.invulnTimer = 0;
+
+      obstacles = [];
+      collectibles = [];
+      roadsideProps = [];
+      particles = [];
+
+      // Pre-populate initial village scenery along the road
+      for (let y = -100; y < height + 100; y += 95) {
+        spawnRoadsideProp(y);
+      }
+
+      startScreen.classList.add('hidden');
+      gameoverScreen.classList.add('hidden');
+      gameState = 'PLAYING';
+      showToast('🚗 মাও রাস্তায় যাত্রা শুরু!');
+    }
+
+    startBtn.addEventListener('click', resetGame);
+    restartBtn.addEventListener('click', resetGame);
+
+    function triggerGameOver(reasonType) {
+      gameState = 'GAMEOVER';
+      sound.stopMotorHum();
+
+      const finalMeters = Math.floor(distance);
+      if (finalMeters > bestScore) {
+        bestScore = finalMeters;
+        localStorage.setItem('tesla_mao_best', bestScore.toString());
+      }
+
+      finalScoreEl.textContent = `${finalMeters} m`;
+      bestScoreEl.textContent = `${bestScore} m`;
+
+      if (reasonType === 'BATTERY') {
+        gameoverBadge.textContent = '🔋 ব্যাটারি শূন্য!';
+        gameoverTitle.textContent = 'চার্জ শেষ হয়ে গেছে!';
+        gameoverReason.textContent = 'রাস্তায় সোলার অর্ব মিস করায় টেসলার ব্যাটারি ০% হয়ে থেমে গেছে।';
+      } else {
+        gameoverBadge.textContent = '💥 দুর্ঘটনা!';
+        gameoverTitle.textContent = 'টেসলা ক্ষতিগ্রস্ত হয়েছে!';
+        gameoverReason.textContent = 'গ্রামের রাস্তায় রিকশা বা গরুর সাথে বড় ধাক্কা লেগেছে।';
+      }
+
+      gameoverScreen.classList.remove('hidden');
+    }
+
+    // ==========================================
+    // 6. SPAWNING OBSTACLES, ORBS & SCENERY
+    // ==========================================
+    function spawnRoadsideProp(yPos = -80) {
+      const roadCenter = getRoadCenterX(yPos);
+      const roadHalf = getRoadWidth() / 2;
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const offset = roadHalf + 42 + Math.random() * Math.max(60, width * 0.22);
+      const xPos = roadCenter + side * offset;
+
+      const propTypes = ['PALM_TREE', 'BANANA_TREE', 'BAMBOO_FENCE', 'TEA_STALL', 'PADDY_PATCH'];
+      const weights = [0.28, 0.25, 0.22, 0.1, 0.15];
+      let r = Math.random();
+      let chosen = propTypes[0];
+      for (let i = 0; i < propTypes.length; i++) {
+        if (r < weights[i]) {
+          chosen = propTypes[i];
+          break;
+        }
+        r -= weights[i];
+      }
+
+      // Keep tea stalls closer to road edge
+      const finalX = chosen === 'TEA_STALL' || chosen === 'BAMBOO_FENCE'
+        ? roadCenter + side * (roadHalf + 34)
+        : xPos;
+
+      roadsideProps.push({
+        type: chosen,
+        x: finalX,
+        y: yPos,
+        side: side,
+        scale: 0.85 + Math.random() * 0.35
+      });
+    }
+
+    function spawnTrafficAndItems() {
+      const spawnY = -90;
+      const roadCenter = getRoadCenterX(spawnY);
+      const roadHalf = getRoadWidth() / 2 - 32;
+      const laneOffset = (Math.random() * 2 - 1) * roadHalf;
+      const spawnX = roadCenter + laneOffset;
+
+      // Difficulty scales with distance
+      const difficulty = Math.min(distance / 2500, 1);
+      const roll = Math.random();
+
+      if (roll < 0.34) {
+        // Green Solar Charging Orb
+        collectibles.push({
+          x: spawnX,
+          y: spawnY,
+          radius: 17,
+          pulse: Math.random() * Math.PI * 2
+        });
+      } else if (roll < 0.58) {
+        // Mud Puddle / Pothole (Slows & bounces car)
+        obstacles.push({
+          type: Math.random() < 0.55 ? 'MUD' : 'POTHOLE',
+          x: spawnX,
+          y: spawnY,
+          radius: 26 + Math.random() * 12,
+          hit: false
+        });
+      } else if (roll < 0.80) {
+        // Colorful Bangladeshi Cycle Rickshaw (Moves slowly forward)
+        const rickshawColors = ['#ec4899', '#eab308', '#3b82f6', '#10b981', '#f97316'];
+        obstacles.push({
+          type: 'RICKSHAW',
+          x: spawnX,
+          y: spawnY,
+          width: 36,
+          height: 64,
+          speed: 75 + difficulty * 45,
+          hoodColor: rickshawColors[Math.floor(Math.random() * rickshawColors.length)],
+          hit: false
+        });
+      } else {
+        // Stray Village Cow (Wanders slowly across the dirt road)
+        obstacles.push({
+          type: 'COW',
+          x: spawnX,
+          y: spawnY,
+          width: 44,
+          height: 28,
+          vx: (Math.random() < 0.5 ? -1 : 1) * (22 + Math.random() * 25),
+          color: Math.random() < 0.5 ? '#f8fafc' : '#92400e',
+          hit: false
+        });
+      }
+    }
+
+    // ==========================================
+    // 7. PARTICLES (Dust Trail & Mud Splashes)
+    // ==========================================
+    function addParticle(x, y, vx, vy, size, color, life) {
+      particles.push({ x, y, vx, vy, size, color, life, maxLife: life });
+    }
+
+    // ==========================================
+    // 8. MAIN UPDATE LOOP
+    // ==========================================
+    function update(dt) {
+      if (gameState !== 'PLAYING') return;
+
+      // Update toast timer
+      if (toastTimer > 0) {
+        toastTimer -= dt;
+        if (toastTimer <= 0) statusToast.classList.remove('show');
+      }
+
+      // Screen shake decay
+      if (shakeIntensity > 0) {
+        shakeIntensity = Math.max(0, shakeIntensity - dt * 28);
+      }
+
+      // Invulnerability blink timer after crash
+      if (car.invulnTimer > 0) {
+        car.invulnTimer = Math.max(0, car.invulnTimer - dt);
+      }
+
+      // Mud slow recovery
+      if (car.mudSlowTimer > 0) {
+        car.mudSlowTimer = Math.max(0, car.mudSlowTimer - dt);
+      }
+
+      // Dynamic Day-to-Evening Lighting Cycle (Cycles smoothly every ~75 seconds)
+      timeCycle = (timeCycle + dt * 0.013) % 1;
+
+      // Progressive difficulty speed scaling
+      const difficultyBonus = Math.min(distance * 0.04, 150);
+      let targetSpeed = car.baseSpeed + difficultyBonus;
+
+      const isBoosting = keys.boost && car.battery > 5;
+
+      if (keys.up) targetSpeed += 90;
+      if (keys.down) targetSpeed -= 120;
+      if (isBoosting) targetSpeed += 195;
+      if (car.mudSlowTimer > 0) targetSpeed *= 0.56;
+
+      targetSpeed = Math.max(car.minSpeed, Math.min(car.maxSpeed + difficultyBonus, targetSpeed));
+      car.speed += (targetSpeed - car.speed) * Math.min(1, dt * 5);
+
+      // Update motor sound pitch
+      const speedRatio = (car.speed - car.minSpeed) / (car.maxSpeed - car.minSpeed);
+      sound.updateMotorPitch(Math.max(0, Math.min(1, speedRatio)), isBoosting);
+
+      // Battery consumption
+      const drainRate = isBoosting ? 6.8 : 2.35;
+      car.battery = Math.max(0, car.battery - drainRate * dt);
+      if (car.battery <= 0) {
+        triggerGameOver('BATTERY');
+        return;
+      }
+
+      // Steering Physics
+      const steerAccel = 1150;
+      const friction = 8.5;
+      if (keys.left) car.vx -= steerAccel * dt;
+      if (keys.right) car.vx += steerAccel * dt;
+      car.vx -= car.vx * friction * dt;
+      car.x += car.vx * dt;
+
+      // Smooth car tilt angle based on horizontal velocity
+      const targetAngle = (car.vx / 480) * 0.34;
+      car.angle += (targetAngle - car.angle) * Math.min(1, dt * 12);
+
+      // Scroll road and accumulate distance
+      const moveY = car.speed * dt;
+      worldScrollY += moveY;
+      distance += moveY * 0.045;
+
+      // Check if Tesla goes off the red dirt road onto grassy shoulder
+      const roadCenterAtCar = getRoadCenterX(car.y);
+      const roadHalfWidth = getRoadWidth() / 2;
+      const distFromCenter = Math.abs(car.x - roadCenterAtCar);
+      const offRoad = distFromCenter > roadHalfWidth - 10;
+
+      // Keep car within screen bounds
+      car.x = Math.max(28, Math.min(width - 28, car.x));
+
+      // Subtle suspension bounce on bumpy rural dirt road (stronger off-road or in mud)
+      const bumpFreq = (car.speed / 22) + (offRoad ? 14 : 0) + (car.mudSlowTimer > 0 ? 18 : 0);
+      car.bouncePhase += bumpFreq * dt;
+      const bumpAmp = offRoad || car.mudSlowTimer > 0 ? 2.6 : 1.1;
+      car.bounceOffset = Math.sin(car.bouncePhase) * bumpAmp;
+
+      // Spawn dust trail particles behind rear wheels
+      if (Math.random() < 0.75) {
+        const dustColor = car.mudSlowTimer > 0
+          ? 'rgba(92, 58, 33, 0.65)'
+          : offRoad
+            ? 'rgba(101, 163, 13, 0.5)'
+            : 'rgba(194, 135, 92, 0.55)';
+        addParticle(
+          car.x - 14 + (Math.random() * 6 - 3),
+          car.y + car.height * 0.42,
+          (Math.random() - 0.5) * 28,
+          45 + Math.random() * 40,
+          4 + Math.random() * 5,
+          dustColor,
+          0.45
+        );
+        addParticle(
+          car.x + 14 + (Math.random() * 6 - 3),
+          car.y + car.height * 0.42,
+          (Math.random() - 0.5) * 28,
+          45 + Math.random() * 40,
+          4 + Math.random() * 5,
+          dustColor,
+          0.45
+        );
+      }
+
+      // Boost blue/cyan electric trail
+      if (isBoosting && Math.random() < 0.85) {
+        addParticle(
+          car.x + (Math.random() * 18 - 9),
+          car.y + car.height * 0.46,
+          (Math.random() - 0.5) * 20,
+          90,
+          3.5,
+          'rgba(52, 211, 153, 0.85)',
+          0.25
+        );
+      }
+
+      // Spawn Roadside Props
+      propSpawnTimer += moveY;
+      if (propSpawnTimer >= 88) {
+        propSpawnTimer = 0;
+        spawnRoadsideProp(-90);
+      }
+
+      // Spawn Obstacles & Collectibles
+      spawnTimer += moveY;
+      const spawnInterval = Math.max(190, 320 - distance * 0.03);
+      if (spawnTimer >= spawnInterval) {
+        spawnTimer = 0;
+        spawnTrafficAndItems();
+      }
+
+      // Update Roadside Props
+      for (let i = roadsideProps.length - 1; i >= 0; i--) {
+        roadsideProps[i].y += moveY;
+        if (roadsideProps[i].y > height + 140) {
+          roadsideProps.splice(i, 1);
+        }
+      }
+
+      // Update Collectibles (Solar Orbs)
+      for (let i = collectibles.length - 1; i >= 0; i--) {
+        const orb = collectibles[i];
+        orb.y += moveY;
+        orb.pulse += dt * 6;
+
+        // Check collision with Tesla
+        const dx = car.x - orb.x;
+        const dy = car.y - orb.y;
+        if (Math.hypot(dx, dy) < orb.radius + 28) {
+          car.battery = Math.min(100, car.battery + 22);
+          sound.playChargePickup();
+          showToast('🔋 +22% সোলার চার্জ!', '#34d399');
+
+          // Sparkle burst
+          for (let p = 0; p < 10; p++) {
+            const ang = (Math.PI * 2 * p) / 10;
+            addParticle(orb.x, orb.y, Math.cos(ang) * 95, Math.sin(ang) * 95, 4, '#6ee7b7', 0.4);
+          }
+          collectibles.splice(i, 1);
+          continue;
+        }
+
+        if (orb.y > height + 80) {
+          collectibles.splice(i, 1);
+        }
+      }
+
+      // Update Obstacles (Mud, Potholes, Cows, Rickshaws)
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+
+        if (obs.type === 'RICKSHAW') {
+          obs.y += moveY - obs.speed * dt;
+        } else if (obs.type === 'COW') {
+          obs.y += moveY;
+          obs.x += obs.vx * dt;
+          // Keep cow wandering near the road
+          const rc = getRoadCenterX(obs.y);
+          const rh = getRoadWidth() / 2 - 24;
+          if (obs.x < rc - rh || obs.x > rc + rh) {
+            obs.vx *= -1;
+          }
+        } else {
+          // Mud puddle or pothole
+          obs.y += moveY;
+        }
+
+        // Collision Detection
+        if (!obs.hit) {
+          if (obs.type === 'MUD' || obs.type === 'POTHOLE') {
+            const dist = Math.hypot(car.x - obs.x, car.y - obs.y);
+            if (dist < obs.radius + 18) {
+              obs.hit = true;
+              car.mudSlowTimer = 1.25;
+              shakeIntensity = 7;
+              sound.playMudSplash();
+              showToast(obs.type === 'MUD' ? '💦 কাদায় গাড়ি স্লো!' : '🕳️ গর্তে ঝাঁকুনি!', '#f59e0b');
+
+              for (let p = 0; p < 12; p++) {
+                addParticle(
+                  car.x + (Math.random() * 24 - 12),
+                  car.y + 10,
+                  (Math.random() - 0.5) * 140,
+                  (Math.random() - 0.5) * 140,
+                  5,
+                  '#5c3a21',
+                  0.5
+                );
+              }
+            }
+          } else {
+            // Solid Obstacle: Rickshaw or Cow
+            const hitW = (car.width * 0.72 + obs.width * 0.75) / 2;
+            const hitH = (car.height * 0.76 + obs.height * 0.75) / 2;
+            if (Math.abs(car.x - obs.x) < hitW && Math.abs(car.y - obs.y) < hitH) {
+              obs.hit = true;
+              if (car.invulnTimer <= 0) {
+                car.invulnTimer = 1.3;
+                car.battery = Math.max(0, car.battery - 24);
+                car.speed *= 0.45;
+                shakeIntensity = 14;
+                sound.playCrash();
+                if (obs.type === 'COW') sound.playMooHorn();
+
+                showToast(
+                  obs.type === 'COW' ? '🐄 গরুর সাথে ধাক্কা! -২৪% চার্জ' : '🛺 রিকশার সাথে ধাক্কা! -২৪% চার্জ',
+                  '#ef4444'
+                );
+
+                if (car.battery <= 0) {
+                  triggerGameOver('CRASH');
+                  return;
+                }
+              }
+            }
+          }
+        }
+
+        if (obs.y > height + 120) {
+          obstacles.splice(i, 1);
+        }
+      }
+
+      // Update Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          particles.splice(i, 1);
+        }
+      }
+
+      // Update HUD DOM Elements
+      updateHUD();
+    }
+
+    function updateHUD() {
+      hudScore.textContent = `${Math.floor(distance)} m`;
+      const batInt = Math.ceil(car.battery);
+      hudBattery.textContent = `${batInt}%`;
+      batteryBar.style.width = `${batInt}%`;
+
+      if (batInt > 50) {
+        batteryBar.style.background = 'linear-gradient(90deg, #10b981, #34d399)';
+      } else if (batInt > 25) {
+        batteryBar.style.background = 'linear-gradient(90deg, #f59e0b, #fbbf24)';
+      } else {
+        batteryBar.style.background = 'linear-gradient(90deg, #ef4444, #f87171)';
+      }
+
+      const displayKmh = Math.round(car.speed * 0.32);
+      hudSpeed.textContent = `${displayKmh} km/h`;
+
+      // Update Time of Day Label
+      if (timeCycle < 0.38) {
+        hudTime.textContent = '☀️ দুপুর';
+      } else if (timeCycle < 0.62) {
+        hudTime.textContent = '🌅 গোধূলি';
+      } else {
+        hudTime.textContent = '🌙 সন্ধ্যা';
+      }
+    }
+
+    // ==========================================
+    // 9. RENDERING (Lush Village, Mao Track & Tesla)
+    // ==========================================
+    function draw() {
+      ctx.save();
+
+      // Apply camera shake on impacts
+      if (shakeIntensity > 0) {
+        const sx = (Math.random() - 0.5) * shakeIntensity;
+        const sy = (Math.random() - 0.5) * shakeIntensity;
+        ctx.translate(sx, sy);
+      }
+
+      // 1. Lush Green Bangladeshi Paddy Fields Background
+      ctx.fillStyle = '#3f8236';
+      ctx.fillRect(0, 0, width, height);
+
+      // Subtle scrolling paddy field texture stripes
+      ctx.fillStyle = '#36732e';
+      const stripeStep = 70;
+      const offsetY = worldScrollY % stripeStep;
+      for (let y = offsetY - stripeStep; y < height + stripeStep; y += stripeStep) {
+        ctx.fillRect(0, y, width, 28);
+      }
+
+      // 2. Winding Red/Muddy Village Dirt Road ("Mao")
+      drawMaoDirtRoad();
+
+      // 3. Mud Puddles & Potholes (Drawn flat on the road surface)
+      obstacles.forEach((obs) => {
+        if (obs.type === 'MUD' || obs.type === 'POTHOLE') {
+          drawGroundHazard(obs);
+        }
+      });
+
+      // 4. Dust & Boost Particles
+      particles.forEach((pt) => {
+        const alpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // 5. Green Solar Charging Orbs
+      collectibles.forEach((orb) => drawSolarOrb(orb));
+
+      // 6. Moving Obstacles (Rickshaws & Cows)
+      obstacles.forEach((obs) => {
+        if (obs.type === 'RICKSHAW') drawRickshaw(obs);
+        if (obs.type === 'COW') drawCow(obs);
+      });
+
+      // 7. Player Tesla Car (with suspension bounce & headlights)
+      drawTeslaCar();
+
+      // 8. Roadside Village Props (Trees, Bamboo Fences, Tea Stalls)
+      roadsideProps.forEach((prop) => drawRoadsideProp(prop));
+
+      // 9. Dynamic Evening / Dusk Lighting & Tesla Headlight Beams
+      drawEveningLighting();
+
+      ctx.restore();
+    }
+
+    function drawMaoDirtRoad() {
+      const sliceStep = 16;
+      const roadW = getRoadWidth();
+
+      // Outer grassy/muddy shoulder border
+      ctx.beginPath();
+      for (let y = -20; y <= height + 20; y += sliceStep) {
+        const cx = getRoadCenterX(y);
+        const x = cx - roadW / 2 - 14;
+        if (y === -20) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      for (let y = height + 20; y >= -20; y -= sliceStep) {
+        const cx = getRoadCenterX(y);
+        const x = cx + roadW / 2 + 14;
+        ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#5c4028';
+      ctx.fill();
+
+      // Main Reddish-Brown Rural Dirt Track ("লাল মাটির রাস্তা")
+      ctx.beginPath();
+      for (let y = -20; y <= height + 20; y += sliceStep) {
+        const cx = getRoadCenterX(y);
+        const x = cx - roadW / 2;
+        if (y === -20) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      for (let y = height + 20; y >= -20; y -= sliceStep) {
+        const cx = getRoadCenterX(y);
+        const x = cx + roadW / 2;
+        ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#9c5a34';
+      ctx.fill();
+
+      // Tire tracks / worn path grooves along the dirt road
+      ctx.strokeStyle = 'rgba(110, 58, 28, 0.45)';
+      ctx.lineWidth = 14;
+      [-roadW * 0.22, roadW * 0.22].forEach((trackOffset) => {
+        ctx.beginPath();
+        for (let y = -20; y <= height + 20; y += sliceStep) {
+          const cx = getRoadCenterX(y) + trackOffset;
+          if (y === -20) ctx.moveTo(cx, y);
+          else ctx.lineTo(cx, y);
+        }
+        ctx.stroke();
+      });
+
+      // Scattered pebbles & dirt texture dots scrolling with road
+      ctx.fillStyle = 'rgba(74, 38, 18, 0.35)';
+      const dotSpacing = 45;
+      const startWorldY = Math.floor(worldScrollY / dotSpacing) * dotSpacing;
+      for (let wy = startWorldY; wy < worldScrollY + height + dotSpacing; wy += dotSpacing) {
+        const screenY = height - (wy - worldScrollY);
+        const cx = getRoadCenterX(screenY);
+        const pseudoRand = Math.sin(wy * 12.9898) * 43758.5453;
+        const frac = pseudoRand - Math.floor(pseudoRand);
+        const px = cx + (frac - 0.5) * (roadW * 0.8);
+        ctx.beginPath();
+        ctx.arc(px, screenY, 3 + (frac * 3), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawGroundHazard(obs) {
+      ctx.save();
+      ctx.translate(obs.x, obs.y);
+      if (obs.type === 'MUD') {
+        // Glossy wet mud puddle
+        ctx.fillStyle = '#4a2e16';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, obs.radius * 1.15, obs.radius * 0.85, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(146, 98, 57, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(-5, -4, obs.radius * 0.5, obs.radius * 0.3, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Cracked rural pothole
+        ctx.fillStyle = '#3b2110';
+        ctx.beginPath();
+        ctx.arc(0, 0, obs.radius * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#6e4226';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawSolarOrb(orb) {
+      ctx.save();
+      ctx.translate(orb.x, orb.y);
+      const glowRadius = orb.radius + Math.sin(orb.pulse) * 4;
+
+      // Outer glowing aura
+      const grad = ctx.createRadialGradient(0, 0, 3, 0, 0, glowRadius + 8);
+      grad.addColorStop(0, 'rgba(52, 211, 153, 0.95)');
+      grad.addColorStop(0.6, 'rgba(16, 185, 129, 0.45)');
+      grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, glowRadius + 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Core orb
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.arc(0, 0, orb.radius * 0.78, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#d1fae5';
+      ctx.stroke();
+
+      // Lightning bolt icon inside orb
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 14px Inter';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('⚡', 0, 1);
+
+      ctx.restore();
+    }
+
+    function drawRickshaw(obs) {
+      ctx.save();
+      ctx.translate(obs.x, obs.y);
+
+      // Shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.fillRect(-obs.width / 2 + 4, -obs.height / 2 + 4, obs.width, obs.height);
+
+      // Front bicycle wheel & handlebars
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-3, -obs.height / 2, 6, 16);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-12, -obs.height / 2 + 12);
+      ctx.lineTo(12, -obs.height / 2 + 12);
+      ctx.stroke();
+
+      // Rickshaw Puller (Driver)
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(0, -obs.height / 2 + 20, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1e293b'; // Hair
+      ctx.beginPath();
+      ctx.arc(0, -obs.height / 2 + 19, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Colorful Bangladeshi Rickshaw Hood (Canopy)
+      ctx.fillStyle = obs.hoodColor;
+      ctx.beginPath();
+      ctx.roundRect(-obs.width / 2, -4, obs.width, obs.height * 0.56, 8);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#fef08a';
+      ctx.stroke();
+
+      // Decorative floral stripe on rickshaw hood
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(-obs.width / 2 + 4, 8, obs.width - 8, 5);
+
+      ctx.restore();
+    }
+
+    function drawCow(obs) {
+      ctx.save();
+      ctx.translate(obs.x, obs.y);
+      if (obs.vx < 0) ctx.scale(-1, 1);
+
+      // Shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(2, 4, 20, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cow Body
+      ctx.fillStyle = obs.color;
+      ctx.beginPath();
+      ctx.roundRect(-18, -10, 32, 20, 8);
+      ctx.fill();
+
+      // Brown/Black patches if white cow
+      if (obs.color === '#f8fafc') {
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.arc(-6, -2, 6, 0, Math.PI * 2);
+        ctx.arc(6, 3, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Cow Head & Horns
+      ctx.fillStyle = obs.color;
+      ctx.beginPath();
+      ctx.roundRect(12, -7, 11, 14, 4);
+      ctx.fill();
+
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(16, -7);
+      ctx.lineTo(19, -12);
+      ctx.moveTo(16, 7);
+      ctx.lineTo(19, 12);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawRoadsideProp(prop) {
+      ctx.save();
+      ctx.translate(prop.x, prop.y);
+      ctx.scale(prop.scale, prop.scale);
+
+      if (prop.type === 'PALM_TREE') {
+        // Coconut / Palm Tree (নারকেল গাছ)
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+        ctx.beginPath();
+        ctx.arc(8, 8, 26, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#15803d';
+        for (let a = 0; a < 6; a++) {
+          ctx.save();
+          ctx.rotate((a * Math.PI) / 3);
+          ctx.beginPath();
+          ctx.ellipse(16, 0, 18, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.fillStyle = '#4ade80';
+        ctx.beginPath();
+        ctx.arc(0, 0, 8, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (prop.type === 'BANANA_TREE') {
+        // Banana Tree Cluster (কলা গাছ)
+        ctx.fillStyle = '#65a30d';
+        for (let a = 0; a < 5; a++) {
+          ctx.save();
+          ctx.rotate((a * Math.PI * 2) / 5 + 0.3);
+          ctx.beginPath();
+          ctx.ellipse(14, 0, 16, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      } else if (prop.type === 'BAMBOO_FENCE') {
+        // Traditional Bamboo Fence (বাঁশের বেড়া)
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(-4, -35, 8, 70);
+        ctx.fillStyle = '#fbbf24';
+        for (let y = -30; y <= 30; y += 15) {
+          ctx.beginPath();
+          ctx.arc(0, y, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (prop.type === 'TEA_STALL') {
+        // Rural Tin-Roofed Tea Stall (চায়ের দোকান)
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+        ctx.fillRect(-24, -26, 54, 60);
+
+        // Corrugated tin roof
+        ctx.fillStyle = '#64748b';
+        ctx.beginPath();
+        ctx.roundRect(-26, -30, 52, 60, 4);
+        ctx.fill();
+
+        // Roof ridges
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 2;
+        for (let rx = -20; rx <= 20; rx += 8) {
+          ctx.beginPath();
+          ctx.moveTo(rx, -30);
+          ctx.lineTo(rx, 30);
+          ctx.stroke();
+        }
+
+        // Small signboard ("চা")
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(-14, -10, 28, 20);
+        ctx.fillStyle = '#991b1b';
+        ctx.font = 'bold 12px Hind Siliguri, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('চা-নাস্তা', 0, 0);
+      } else {
+        // Lush Paddy Tuft
+        ctx.fillStyle = '#84cc16';
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function drawTeslaCar() {
+      // Blink during crash invulnerability
+      if (car.invulnTimer > 0 && Math.floor(car.invulnTimer * 16) % 2 === 0) {
+        return;
+      }
+
+      ctx.save();
+      ctx.translate(car.x, car.y + car.bounceOffset);
+      ctx.rotate(car.angle);
+
+      const w = car.width;
+      const h = car.height;
+
+      // Ground drop shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+      ctx.beginPath();
+      ctx.roundRect(-w / 2 + 5, -h / 2 + 6, w, h, 14);
+      ctx.fill();
+
+      // Tires
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-w / 2 - 3, -h * 0.32, 4, 16);
+      ctx.fillRect(w / 2 - 1, -h * 0.32, 4, 16);
+      ctx.fillRect(-w / 2 - 3, h * 0.16, 4, 16);
+      ctx.fillRect(w / 2 - 1, h * 0.16, 4, 16);
+
+      // Sleek Pearl-White / Silver Tesla Body
+      const bodyGrad = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
+      bodyGrad.addColorStop(0, '#e2e8f0');
+      bodyGrad.addColorStop(0.5, '#ffffff');
+      bodyGrad.addColorStop(1, '#cbd5e1');
+
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.roundRect(-w / 2, -h / 2, w, h, 14);
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#94a3b8';
+      ctx.stroke();
+
+      // Signature All-Glass Panoramic Roof & Windshield
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(-w * 0.36, -h * 0.24, w * 0.72, h * 0.54, 9);
+      ctx.fill();
+
+      // Subtle sky reflection on glass roof
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.beginPath();
+      ctx.roundRect(-w * 0.28, -h * 0.20, w * 0.56, h * 0.20, 6);
+      ctx.fill();
+
+      // Side Mirrors
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-w / 2 - 4, -h * 0.14, 5, 4);
+      ctx.fillRect(w / 2 - 1, -h * 0.14, 5, 4);
+
+      // LED Headlights (Front)
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.ellipse(-w * 0.3, -h / 2 + 4, 5, 2.5, -0.3, 0, Math.PI * 2);
+      ctx.ellipse(w * 0.3, -h / 2 + 4, 5, 2.5, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // LED Taillights (Red bar, glows brighter when braking)
+      ctx.fillStyle = keys.down ? '#ff1e1e' : '#dc2626';
+      ctx.fillRect(-w * 0.34, h / 2 - 4, w * 0.68, 3);
+
+      // Boost flame/electric glow if boosting
+      if (keys.boost && car.battery > 5) {
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.85)';
+        ctx.beginPath();
+        ctx.moveTo(-10, h / 2);
+        ctx.lineTo(0, h / 2 + 18 + Math.random() * 10);
+        ctx.lineTo(10, h / 2);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function drawEveningLighting() {
+      // Calculate darkness factor based on timeCycle (peaks around 0.75 - 0.90)
+      let darkness = 0;
+      if (timeCycle > 0.42 && timeCycle < 0.96) {
+        const eveningProgress = Math.sin(((timeCycle - 0.42) / 0.54) * Math.PI);
+        darkness = eveningProgress * 0.68;
+      }
+
+      if (darkness <= 0.02) return;
+
+      // Warm dusk/evening tint overlay
+      ctx.save();
+      ctx.fillStyle = `rgba(10, 16, 36, ${darkness})`;
+      ctx.fillRect(0, 0, width, height);
+
+      // Additive Headlight Cones cutting through the evening darkness
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.translate(car.x, car.y + car.bounceOffset);
+      ctx.rotate(car.angle);
+
+      const beamAlpha = Math.min(0.65, darkness * 0.95);
+      [-car.width * 0.28, car.width * 0.28].forEach((offsetX) => {
+        const beamGrad = ctx.createLinearGradient(offsetX, -car.height / 2, offsetX, -car.height / 2 - 270);
+        beamGrad.addColorStop(0, `rgba(224, 242, 254, ${beamAlpha})`);
+        beamGrad.addColorStop(0.6, `rgba(186, 230, 253, ${beamAlpha * 0.4})`);
+        beamGrad.addColorStop(1, 'rgba(186, 230, 253, 0)');
+
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(offsetX - 4, -car.height / 2 + 2);
+        ctx.lineTo(offsetX - 58, -car.height / 2 - 270);
+        ctx.lineTo(offsetX + 58, -car.height / 2 - 270);
+        ctx.lineTo(offsetX + 4, -car.height / 2 + 2);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      ctx.restore();
+    }
+
+    // ==========================================
+    // 10. ANIMATION LOOP START ON WINDOW LOAD
+    // ==========================================
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      draw();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.onload = function () {
+      // Render initial village road preview behind start screen
+      for (let y = -100; y < height + 100; y += 95) {
+        spawnRoadsideProp(y);
+      }
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
+```
